@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="zh-CN" class="h-full bg-slate-50 dark:bg-slate-950">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>菜单结构总览</title>
+    <script>
+      const savedTheme = localStorage.getItem('menu-theme');
+      const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = savedTheme ? savedTheme === 'dark' : systemPrefersDark;
+      document.documentElement.classList.toggle('dark', isDark);
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              brand: {
+                50: '#eff6ff',
+                100: '#dbeafe',
+                500: '#3b82f6',
+                600: '#2563eb',
+                700: '#1d4ed8'
+              }
+            },
+            boxShadow: {
+              soft: '0 20px 45px -25px rgba(15, 23, 42, 0.35)'
+            }
+          }
+        }
+      };
+    </script>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css" />
+    <style>
+      body {
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      .dark body {
+        color-scheme: dark;
+      }
+      .module-card::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(135deg, rgba(59, 130, 246, 0.16), transparent 55%);
+        opacity: 0;
+        transition: opacity 0.25s ease;
+      }
+      .module-card:hover::before,
+      .module-card.is-active::before {
+        opacity: 1;
+      }
+      .el-table,
+      .el-card,
+      .el-drawer,
+      .el-dialog {
+        --el-bg-color: transparent;
+      }
+      .dark .el-table,
+      .dark .el-table tr,
+      .dark .el-table th.el-table__cell,
+      .dark .el-table td.el-table__cell {
+        background-color: transparent;
+        color: #e2e8f0;
+      }
+      .dark .el-table__inner-wrapper::before,
+      .dark .el-table--border::before,
+      .dark .el-table--border::after,
+      .dark .el-table__border-left-patch {
+        background-color: rgba(148, 163, 184, 0.18);
+      }
+      .dark .el-switch__label {
+        color: #cbd5e1;
+      }
+    </style>
+  </head>
+  <body class="h-full bg-gradient-to-br from-slate-100 via-slate-50 to-sky-50 text-slate-900 transition-colors duration-300 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900 dark:text-slate-100">
+    <div id="app" class="min-h-full"></div>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://unpkg.com/@element-plus/icons-vue/dist/index.iife.min.js"></script>
+    <script src="https://unpkg.com/element-plus/dist/index.full.min.js"></script>
+    <script>
+      const { createApp, computed, ref, watch } = Vue;
+      const {
+        FolderOpened,
+        Document,
+        Setting,
+        ArrowRight,
+        Sunny,
+        Moon,
+        Menu,
+        View,
+        CircleCheck,
+        DataAnalysis
+      } = ElementPlusIconsVue;
+
+      createApp({
+        setup() {
+          const modules = [
+            {
+              key: 'project',
+              title: '项目',
+              icon: FolderOpened,
+              summary: '覆盖审批任务、项目管理、合同管理和资金计划，围绕项目全周期进行管理。',
+              sections: [
+                { title: '审批任务', items: ['待办审批', '进度跟踪'] },
+                { title: '项目管理', items: ['项目立项', '项目概况'] },
+                { title: '合同管理', items: ['合同列表', '合同付款'] },
+                { title: '资金计划', items: ['资金计划', '支出资金'] }
+              ],
+              features: [
+                '项目基本信息库，便于领导和各部门了解掌握',
+                '合同档案管理，以合同管理为核心信息输入，管理项目',
+                '资金流入、流出来源清晰可追踪'
+              ],
+              note: '建议作为默认首页模块，承接核心业务操作。'
+            },
+            {
+              key: 'document',
+              title: '资料',
+              icon: Document,
+              summary: '沉淀项目电子资料，实现集中管理和快速调用。',
+              sections: [
+                { title: '资料管理', items: ['资料中心'] }
+              ],
+              features: ['项目电子资料集中沉淀与检索'],
+              note: '适合与项目模块联动，支持按项目维度筛选。'
+            },
+            {
+              key: 'setting',
+              title: '设置',
+              icon: Setting,
+              summary: '负责组织、员工、角色和基础资料维护，支撑系统初始化与权限管理。',
+              sections: [
+                { title: '公司设置', items: ['员工管理', '组织机构', '角色管理'] },
+                { title: '基础设置', items: ['往来单位设置'] }
+              ],
+              features: ['员工管理', '角色管理', '组织机构', '往来单位'],
+              note: '建议支持按管理员角色授权访问。'
+            }
+          ];
+
+          const activeModule = ref(modules[0].key);
+          const mobileMenuOpen = ref(false);
+          const previewVisible = ref(false);
+          const highlightKeyword = ref('');
+          const darkMode = ref(document.documentElement.classList.contains('dark'));
+
+          const currentModule = computed(() => modules.find((item) => item.key === activeModule.value) || modules[0]);
+
+          const tableData = computed(() =>
+            modules
+              .filter((module) => {
+                const keyword = highlightKeyword.value.trim();
+                if (!keyword) return true;
+                return [module.title, module.summary, module.features.join(' '), module.note].join(' ').includes(keyword);
+              })
+              .map((module) => ({
+                模块: module.title,
+                功能简介: module.features.map((text, index) => `${index + 1}. ${text}`).join('；'),
+                备注: module.note
+              }))
+          );
+
+          const stats = computed(() => {
+            const totalSections = modules.reduce((sum, module) => sum + module.sections.length, 0);
+            const totalEntries = modules.reduce(
+              (sum, module) => sum + module.sections.reduce((inner, section) => inner + section.items.length, 0),
+              0
+            );
+            return [
+              { label: '一级模块', value: modules.length, icon: View },
+              { label: '功能分组', value: totalSections, icon: DataAnalysis },
+              { label: '菜单项', value: totalEntries, icon: CircleCheck }
+            ];
+          });
+
+          const toggleTheme = () => {
+            darkMode.value = !darkMode.value;
+          };
+
+          watch(darkMode, (value) => {
+            document.documentElement.classList.toggle('dark', value);
+            localStorage.setItem('menu-theme', value ? 'dark' : 'light');
+          });
+
+          const selectModule = (key) => {
+            activeModule.value = key;
+            mobileMenuOpen.value = false;
+          };
+
+          return {
+            modules,
+            stats,
+            activeModule,
+            currentModule,
+            mobileMenuOpen,
+            previewVisible,
+            darkMode,
+            tableData,
+            highlightKeyword,
+            selectModule,
+            toggleTheme,
+            ArrowRight,
+            Sunny,
+            Moon,
+            Menu
+          };
+        },
+        template: `
+          <div class="mx-auto flex min-h-screen max-w-7xl flex-col px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
+            <header class="sticky top-4 z-30 mb-4 rounded-3xl border border-white/60 bg-white/75 px-4 py-4 shadow-soft backdrop-blur xl:px-6 dark:border-slate-800 dark:bg-slate-900/75">
+              <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-600 text-lg font-bold text-white shadow-lg shadow-brand-500/30">LOGO</div>
+                  <div>
+                    <p class="text-lg font-semibold tracking-tight">产品菜单结构总览</p>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">基于线框图重构 · Element Plus + Tailwind CSS · 响应式/暗黑模式</p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-3">
+                  <el-input v-model="highlightKeyword" clearable placeholder="搜索模块、功能或备注" class="!w-full sm:!w-72" />
+                  <el-switch
+                    v-model="darkMode"
+                    inline-prompt
+                    :active-icon="Moon"
+                    :inactive-icon="Sunny"
+                  />
+                  <el-button class="lg:!hidden" type="primary" plain @click="mobileMenuOpen = true">
+                    <el-icon class="mr-1"><Menu /></el-icon>
+                    菜单导航
+                  </el-button>
+                  <el-button type="primary" @click="previewVisible = true">查看模块说明</el-button>
+                </div>
+              </div>
+            </header>
+
+            <section class="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div
+                v-for="item in stats"
+                :key="item.label"
+                class="rounded-3xl border border-white/70 bg-white/80 p-5 shadow-soft backdrop-blur transition hover:-translate-y-0.5 dark:border-slate-800 dark:bg-slate-900/80"
+              >
+                <div class="flex items-center justify-between">
+                  <div>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">{{ item.label }}</p>
+                    <p class="mt-2 text-3xl font-semibold tracking-tight">{{ item.value }}</p>
+                  </div>
+                  <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
+                    <el-icon size="22"><component :is="item.icon" /></el-icon>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <div class="grid flex-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+              <aside class="hidden lg:block">
+                <div class="rounded-3xl border border-white/70 bg-white/80 p-4 shadow-soft backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
+                  <p class="mb-3 text-sm font-medium text-slate-500 dark:text-slate-400">一级模块</p>
+                  <div class="space-y-3">
+                    <button
+                      v-for="module in modules"
+                      :key="module.key"
+                      @click="selectModule(module.key)"
+                      :class="[
+                        'module-card relative w-full overflow-hidden rounded-2xl border px-4 py-4 text-left transition duration-200',
+                        activeModule === module.key
+                          ? 'is-active border-brand-200 bg-brand-50/90 shadow-lg shadow-brand-500/10 dark:border-brand-500/30 dark:bg-brand-500/10'
+                          : 'border-slate-200 bg-slate-50/80 hover:border-brand-200 hover:bg-white dark:border-slate-800 dark:bg-slate-950/60 dark:hover:border-brand-500/40 dark:hover:bg-slate-900'
+                      ]"
+                    >
+                      <div class="relative flex items-start justify-between gap-3">
+                        <div>
+                          <p class="text-base font-semibold">{{ module.title }}</p>
+                          <p class="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">{{ module.summary }}</p>
+                        </div>
+                        <el-icon class="mt-1 text-slate-400"><ArrowRight /></el-icon>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              </aside>
+
+              <main class="space-y-4">
+                <section class="rounded-3xl border border-white/70 bg-white/80 p-5 shadow-soft backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
+                  <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">当前模块</span>
+                        <h2 class="text-2xl font-semibold tracking-tight">{{ currentModule.title }}</h2>
+                      </div>
+                      <p class="mt-3 max-w-3xl text-sm leading-7 text-slate-600 dark:text-slate-300">{{ currentModule.summary }}</p>
+                    </div>
+                    <div class="grid min-w-full gap-3 sm:grid-cols-2 xl:min-w-[320px]">
+                      <div
+                        v-for="section in currentModule.sections"
+                        :key="section.title"
+                        class="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 transition hover:border-brand-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-950/70 dark:hover:border-brand-500/30"
+                      >
+                        <div class="mb-3 flex items-center justify-between">
+                          <p class="font-medium">{{ section.title }}</p>
+                          <span class="text-xs text-slate-400">{{ section.items.length }} 项</span>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                          <span
+                            v-for="item in section.items"
+                            :key="item"
+                            class="rounded-full bg-white px-3 py-1 text-xs text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700"
+                          >
+                            {{ item }}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
+                  <div class="rounded-3xl border border-white/70 bg-white/80 p-5 shadow-soft backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
+                    <div class="mb-4 flex items-center justify-between">
+                      <div>
+                        <h3 class="text-lg font-semibold">功能树</h3>
+                        <p class="text-sm text-slate-500 dark:text-slate-400">将线框图中的层级关系整理为可浏览的结构化菜单。</p>
+                      </div>
+                    </div>
+                    <div class="space-y-4">
+                      <div
+                        v-for="section in currentModule.sections"
+                        :key="section.title"
+                        class="rounded-2xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 dark:border-slate-800 dark:from-slate-900 dark:to-slate-950"
+                      >
+                        <div class="mb-3 flex items-center gap-2">
+                          <span class="inline-flex h-6 w-6 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">{{ section.items.length }}</span>
+                          <h4 class="font-medium">{{ section.title }}</h4>
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                          <button
+                            v-for="item in section.items"
+                            :key="item"
+                            class="rounded-2xl border border-dashed border-slate-300 bg-white/90 px-4 py-3 text-left text-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:text-brand-700 dark:border-slate-700 dark:bg-slate-950/80 dark:hover:border-brand-500 dark:hover:text-brand-300"
+                          >
+                            {{ item }}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="space-y-4">
+                    <div class="rounded-3xl border border-white/70 bg-white/80 p-5 shadow-soft backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
+                      <h3 class="text-lg font-semibold">功能简介</h3>
+                      <ul class="mt-4 space-y-3">
+                        <li
+                          v-for="(feature, index) in currentModule.features"
+                          :key="feature"
+                          class="flex gap-3 rounded-2xl bg-slate-50/80 p-3 text-sm leading-6 dark:bg-slate-950/70"
+                        >
+                          <span class="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">{{ index + 1 }}</span>
+                          <span>{{ feature }}</span>
+                        </li>
+                      </ul>
+                      <div class="mt-4 rounded-2xl border border-dashed border-brand-200 bg-brand-50/70 p-4 text-sm leading-6 text-brand-700 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
+                        {{ currentModule.note }}
+                      </div>
+                    </div>
+
+                    <div class="rounded-3xl border border-white/70 bg-white/80 p-5 shadow-soft backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
+                      <div class="flex items-center justify-between">
+                        <div>
+                          <h3 class="text-lg font-semibold">交互提示</h3>
+                          <p class="text-sm text-slate-500 dark:text-slate-400">点击左侧模块卡片可切换内容，移动端可从抽屉打开导航。</p>
+                        </div>
+                      </div>
+                      <div class="mt-4 flex flex-wrap gap-2">
+                        <el-tag type="primary" effect="light">响应式布局</el-tag>
+                        <el-tag type="success" effect="light">暗黑模式</el-tag>
+                        <el-tag type="warning" effect="light">模块高亮</el-tag>
+                        <el-tag type="info" effect="light">关键字过滤</el-tag>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="rounded-3xl border border-white/70 bg-white/80 p-5 shadow-soft backdrop-blur dark:border-slate-800 dark:bg-slate-900/80">
+                  <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h3 class="text-lg font-semibold">模块功能对照表</h3>
+                      <p class="text-sm text-slate-500 dark:text-slate-400">根据原型中的表格信息整理为便于汇报的摘要视图。</p>
+                    </div>
+                    <el-tag round type="primary">共 {{ tableData.length }} 个模块</el-tag>
+                  </div>
+                  <el-table :data="tableData" stripe border class="rounded-2xl overflow-hidden">
+                    <el-table-column prop="模块" label="模块" min-width="100" />
+                    <el-table-column prop="功能简介" label="功能简介" min-width="320" show-overflow-tooltip />
+                    <el-table-column prop="备注" label="备注" min-width="220" show-overflow-tooltip />
+                  </el-table>
+                </section>
+              </main>
+            </div>
+
+            <el-drawer v-model="mobileMenuOpen" title="模块导航" direction="ltr" size="88%" class="lg:!hidden">
+              <div class="space-y-3">
+                <button
+                  v-for="module in modules"
+                  :key="module.key"
+                  @click="selectModule(module.key)"
+                  :class="[
+                    'w-full rounded-2xl border px-4 py-4 text-left transition',
+                    activeModule === module.key
+                      ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-300'
+                      : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
+                  ]"
+                >
+                  <p class="font-medium">{{ module.title }}</p>
+                  <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{{ module.summary }}</p>
+                </button>
+              </div>
+            </el-drawer>
+
+            <el-dialog v-model="previewVisible" title="模块说明" width="min(720px, 92vw)">
+              <div class="grid gap-4 md:grid-cols-3">
+                <div
+                  v-for="module in modules"
+                  :key="module.key"
+                  class="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/70"
+                >
+                  <p class="text-base font-semibold">{{ module.title }}</p>
+                  <p class="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">{{ module.summary }}</p>
+                </div>
+              </div>
+            </el-dialog>
+          </div>
+        `
+      }).use(ElementPlus).mount('#app');
+    </script>
+  </body>
+</html>
